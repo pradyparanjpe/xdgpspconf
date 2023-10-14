@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8; mode: python; -*-
-# Copyright © 2021-2023 Pradyumna Paranjape
+# Copyright © 2021-2024 Pradyumna Paranjape
 #
 # This file is part of xdgpspconf.
 #
@@ -23,7 +23,7 @@ import configparser
 import json
 from collections.abc import Callable
 from pathlib import Path
-from typing import IO, Any, Dict, List, Optional, Tuple, Union
+from typing import IO, Any
 
 import pyjson5
 import toml
@@ -32,7 +32,7 @@ import yaml
 from xdgpspconf.errors import BadConf
 
 
-def parse_yaml(config: Path) -> Dict[str, Any]:
+def parse_yaml(config: Path) -> dict[str, Any]:
     """
     Read yaml configuration.
 
@@ -43,7 +43,7 @@ def parse_yaml(config: Path) -> Dict[str, Any]:
 
     Returns
     -------
-    Dict[str, Any]
+    dict[str, Any]
         parsed configuration
 
     Raises
@@ -52,13 +52,13 @@ def parse_yaml(config: Path) -> Dict[str, Any]:
         Configuration is not in yaml format
     """
     with open(config, 'r') as rcfile:
-        conf: Dict[str, Any] = yaml.safe_load(rcfile)
+        conf: dict[str, Any] = yaml.safe_load(rcfile)
     if conf is None:
         raise BadConf(config_file=config)
     return conf
 
 
-def parse_json(config: Path) -> Dict[str, Any]:
+def parse_json(config: Path) -> dict[str, Any]:
     """
     Read configuration
 
@@ -69,7 +69,7 @@ def parse_json(config: Path) -> Dict[str, Any]:
 
     Returns
     -------
-    Dict[str, Any]
+    dict[str, Any]
         parsed configuration
     """
     with open(config, 'r') as rcfile:
@@ -79,7 +79,7 @@ def parse_json(config: Path) -> Dict[str, Any]:
             return {}
 
 
-def parse_toml(config: Path, section: Optional[str] = None) -> Dict[str, Any]:
+def parse_toml(config: Path, section: str | None = None) -> dict[str, Any]:
     """
     Read toml configuration.
 
@@ -87,59 +87,62 @@ def parse_toml(config: Path, section: Optional[str] = None) -> Dict[str, Any]:
     ----------
     config : Path
         path to toml config file
-    section : Optional[str]
+    section : str, optional
         section in ``pyproject.toml`` corresponding to project
 
     Returns
     -------
-    Dict[str, Any]
+    dict[str, Any]
         parsed configuration
     """
     with open(config, 'r') as rcfile:
-        conf: Dict[str, Any] = toml.load(rcfile)
+        conf: dict[str, Any] = toml.load(rcfile)
     return conf.get(section, {}) if section else conf
 
 
-def parse_ini(config: Path, section: Optional[str] = None) -> Dict[str, Any]:
-    """
+def parse_ini(config: Path, section: str | None = None) -> dict[str, Any]:
+    r"""
     Read ini configuration.
 
+    .. warning::
+        INI doesn't have a standard format.
 
     Parameters
     ----------
     config : Path
         path to .ini/.conf config file
-    section : Optional[str]
+    section : str, optional
         section in ``pyproject.toml`` corresponding to project
 
     Returns
     -------
-    Dict[str, Any]
+    dict[str, Any]
         parsed configuration
     """
-    try:
-        return parse_toml(config, section=section)
-    except toml.TomlDecodeError:
-        pass
     parser = configparser.ConfigParser()
     parser.read(config)
     if section is None:
         return {
             pspcfg: dict(parser.items(pspcfg))
-            for pspcfg in parser.sections()
+            for pspcfg in parser
+            if (pspcfg != 'DEFAULT' or dict(parser.items(pspcfg)))
         }
-    return {
-        pspcfg.replace(f'{section}.', ''): dict(parser.items(pspcfg))
-        for pspcfg in parser.sections() if f'{section}.' in pspcfg
-    }
+    section_config: dict[str, Any] = {}
+    for pspcfg in parser:
+        if pspcfg == section:
+            section_config |= parser.items(pspcfg)
+        elif section in pspcfg:
+            section_config[pspcfg.replace(f'{section}.',
+                                          '')] = dict(parser.items(pspcfg))
+    return section_config
 
 
 def parse_rc(
-    config: Path,
-    *,
-    project: Optional[str] = None,
-    form: Optional[Union[List[str], str]] = None
-) -> Tuple[Dict[str, Any], Optional[str]]:
+        config: Path,
+        *,
+        project: str | None = None,
+        form: list[str] | str | None = None
+) -> tuple[dict[str, Any], str | None]:
     """
     Parse rc file.
 
@@ -149,12 +152,12 @@ def parse_rc(
         path to configuration file
     project : str
         name of project (to locate subsection from pyptoject.toml)
-    form : Optional[Union[List[str], str]]
+    form : list[str] | str, optional
         Expect file in this format. {'yaml', 'json', 'toml', 'ini'}
 
     Returns
     -------
-    Tuple[Dict[str, Any], str]
+    tuple[dict[str, Any], str]
         configuration sections, type of configuration
 
     Raises
@@ -201,15 +204,15 @@ def parse_rc(
                     raise BadConf(config_file=config)
 
 
-def ini_dump(data: Dict[str, Any], stream: IO):
+def ini_dump(data: dict[str, Any], stream: IO):
     parser = configparser.ConfigParser()
     parser.update(data)
     parser.write(stream)
 
 
-def write_rc(data: Dict[str, Any],
+def write_rc(data: dict[str, Any],
              config: Path,
-             form: Optional[str] = None,
+             form: str | None = None,
              force: str = 'fail') -> bool:
     """
     Write data to configuration file.
@@ -219,7 +222,7 @@ def write_rc(data: Dict[str, Any],
 
     Parameters
     ----------
-    data : Dict[str, Any]
+    data : dict[str, Any]
         serial data (user must confirm serialization safety)
     config : Path
         configuration file path
@@ -239,7 +242,7 @@ def write_rc(data: Dict[str, Any],
         write success
 
     """
-    handles: Optional[Tuple[Callable, Callable]] = None
+    handles: tuple[Callable, Callable] | None = None
     ext_dict = {
         '.conf': (parse_ini, ini_dump),
         '.cfg': (parse_ini, ini_dump),
@@ -247,20 +250,21 @@ def write_rc(data: Dict[str, Any],
         '.toml': (parse_toml, toml.dump),
         '.json': (parse_json, json.dump)
     }
-    handles = ext_dict.get(config.suffix) or ext_dict.get(f'.{form}')
+    handles = ext_dict.get(config.suffix) or ext_dict.get(
+        f'.{form}')  # type: ignore [assignment]
 
     if not handles:
         # fallback
         handles = parse_yaml, yaml.dump
 
-    old_data: Dict[str, Any] = {}
+    old_data: dict[str, Any] = {}
     if config.is_file():
         # file already exists
         if force == 'fail':
             return False
         if force == 'update':
             old_data = handles[0](config)
-    data = {**old_data, **data}
+    data = old_data | data
     config.parent.mkdir(parents=True, exist_ok=True)
     with open(config, 'w') as rcfile:
         handles[1](data, rcfile)

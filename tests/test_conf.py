@@ -144,31 +144,3 @@ class TestWrite(TestCase):
             retrieved, _ = parse_rc(config=conf_file, form=form)
             conf_file.unlink(missing_ok=True)
             self.assertEqual(self.data, retrieved)
-
-
-class TestIni(TestCase):
-
-    def setUp(self):
-        self.conf_disc = ConfDisc('test',
-                                  mode='w',
-                                  form='ini',
-                                  shipped=__file__)
-        self.data = {
-            'Section': {
-                'key-1': 'value1',
-                'key-2': 'value2'
-            },
-            'Section-2': {
-                'key-1': 'value3',
-                'key-3': 'value1'
-            }
-        }
-
-    def test_ini(self):
-        conf_file = self.conf_disc.write_config(self.data,
-                                                'update',
-                                                dom_start=True,
-                                                trace_pwd=True)
-        retrieved, _ = parse_rc(config=conf_file, form=self.conf_disc.form)
-        self.assertEqual(self.data, retrieved)
-        conf_file.unlink(missing_ok=True)

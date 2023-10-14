@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8; mode: python; -*-
-# Copyright © 2021-2023 Pradyumna Paranjape
+# Copyright © 2021-2024 Pradyumna Paranjape
 #
 # This file is part of xdgpspconf.
 #
@@ -24,23 +24,23 @@ Base to discover paths.
 ----------
 Following kwargs are defined for some functions as indicated.
 
-trace_pwd : Union[Path, os.PathLike]
+trace_pwd : Path | os.PathLike
     When supplied, walk up to mountpoint or project-root and inherit all
     locations that contain ``__init__.py``. Project-root is identified by
     existence of ``setup.py`` or ``setup.cfg``. Mountpoint returns ``True`` for
     :meth:`Path.is_mount` in unix or is Drive in Windows. If ``True``, walk
     from ``$PWD``.
-\*\*kwargs : Dict[str, Any]
+\*\*kwargs : dict[str, Any]
     remaining kwargs of :py:meth:`xdgpspconf.utils.fs_perm`: passed on
 
 Order
 -----
 Most to least- dominant (least to most global) order
 
-- custom supplied [Optional]
-- traced ancestry [Optional]
+- custom supplied, optional
+- traced ancestry, optional
 - XDG specification paths
-- Paths that are improper according to XDG [Optional]
+- Paths that are improper according to XDG, optional
 - root
 - shipped
 
@@ -50,7 +50,7 @@ import os
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any
 
 import yaml
 
@@ -64,22 +64,22 @@ class XdgVar():
     var: str = ''
     """XDG variable name"""
 
-    dirs: Optional[str] = None
+    dirs: str | None = None
     """XDG variable list"""
 
-    root: List[str] = field(default_factory=list)
+    root: list[str] = field(default_factory=list)
     """root locations"""
 
-    default: List[str] = field(default_factory=list)
+    default: list[str] = field(default_factory=list)
     """default location"""
 
-    def update(self, master: Dict[str, Any]):
+    def update(self, master: dict[str, Any]):
         """
         Update values.
 
         Parameters
         ----------
-        master : Dict[str, Any]
+        master : dict[str, Any]
             update with these values
 
         """
@@ -142,7 +142,7 @@ def extract_xdg():
         except (FileNotFoundError, IsADirectoryError, PermissionError):
             pass
 
-    xdg: Dict[str, PlfmXdg] = {}
+    xdg: dict[str, PlfmXdg] = {}
     for var_type, var_info in xdg_info.items():
         win_xdg = XdgVar()
         posix_xdg = XdgVar()
@@ -172,9 +172,9 @@ class BaseDisc():
         project under consideration
     base : str
         xdg base to fetch {CACHE,CONFIG,DATA,STATE}
-    shipped : Path
+    shipped : Path, optional
         ``namespace.__file__``
-    \*\*permargs : Dict[str, Any]
+    \*\*permargs : dict[str, Any]
         all (arguments to :meth:`os.access`) are passed to
         :meth:`xdgpspconf.utils.fs_perm`
 
@@ -183,12 +183,12 @@ class BaseDisc():
     def __init__(self,
                  project: str,
                  base: str = 'data',
-                 shipped: Optional[Union[Path, os.PathLike]] = None,
+                 shipped: Path | os.PathLike | None = None,
                  **permargs):
         self.project = project
         """project under consideration"""
 
-        self.permargs = {**PERMARGS, **permargs}
+        self.permargs = PERMARGS | permargs
         """permission arguments"""
 
         self.shipped = Path(shipped).resolve().parent if shipped else None
@@ -196,13 +196,13 @@ class BaseDisc():
 
         self._xdg: PlfmXdg = XDG[base]
 
-        self._user_xdg_loc: Optional[List[Path]] = None
+        self._user_xdg_loc: list[Path] | None = None
 
-        self._improper_loc: Optional[List[Path]] = None
+        self._improper_loc: list[Path] | None = None
 
-        self._root_xdg_loc: Optional[List[Path]] = None
+        self._root_xdg_loc: list[Path] | None = None
 
-        self._locations: Optional[List[Path]] = None
+        self._locations: list[Path] | None = None
 
     @property
     def xdg(self) -> PlfmXdg:
@@ -218,7 +218,7 @@ class BaseDisc():
         self._xdg = value
 
     @property
-    def user_xdg_loc(self) -> List[Path]:
+    def user_xdg_loc(self) -> list[Path]:
         """XDG_<BASE>_HOME locations. First directory is most dominant."""
         if self._user_xdg_loc is None:
             user_home = Path.home()
@@ -248,7 +248,7 @@ class BaseDisc():
         return self._user_xdg_loc
 
     @property
-    def improper_loc(self) -> List[Path]:
+    def improper_loc(self) -> list[Path]:
         """
         Discouraged improper data locations such as *~/.project*.
 
@@ -267,7 +267,7 @@ class BaseDisc():
         return self._improper_loc
 
     @property
-    def root_xdg_loc(self) -> List[Path]:
+    def root_xdg_loc(self) -> list[Path]:
         """
         Get ROOT's counterparts of XDG_<BASE>_HOME locations.
 
@@ -286,7 +286,7 @@ class BaseDisc():
         return self._root_xdg_loc
 
     @property
-    def locations(self) -> Dict[str, List[Path]]:
+    def locations(self) -> dict[str, list[Path]]:
         """
         Named dictionary containing respective list of Paths.
 
@@ -305,7 +305,7 @@ class BaseDisc():
             (attr + str(getattr(self, attr))
              for attr in ('project', 'permargs', 'shipped', 'xdg')))
 
-    def trace_ancestors(self, child_dir: Path) -> List[Path]:
+    def trace_ancestors(self, child_dir: Path) -> list[Path]:
         """
         Walk up to nearest mountpoint or project root.
 
@@ -323,10 +323,10 @@ class BaseDisc():
 
         Returns
         -------
-        List[Path]
+        list[Path]
             Paths to ancestors: First directory is most dominant
         """
-        pedigree: List[Path] = []
+        pedigree: list[Path] = []
 
         # I **AM** my 0th ancestor
         while not is_mount(child_dir):
@@ -341,37 +341,37 @@ class BaseDisc():
         return pedigree
 
     def get_loc(self,
-                custom: Optional[Path] = None,
+                custom: Path | None = None,
                 dom_start: bool = True,
                 improper: bool = False,
-                **kwargs) -> List[Path]:
+                **kwargs) -> list[Path]:
         r"""
         Get discovered locations.
 
         Parameters
         ----------
-        custom : Optional[Path]
+        custom : Path, optional
             custom location
         dom_start : bool
             When ``False``, end with most dominant
         improper : bool
             include improper locations such as *~/.project*
-        **kwargs : Dict[str, Any]
-            trace_pwd : Union[Path, os.PathLike, bool]
+        **kwargs : dict[str, Any]
+            trace_pwd : Path | os.PathLike | bool
                 When supplied, walk up to mountpoint or project-root and
                 inherit all locations that contain ``__init__.py``.
                 Project-root is identified by existence of ``setup.py`` or
                 ``setup.cfg``. Mountpoint is ``is_mount`` in unix or Drive
                 in Windows. If ``True``, walk from ``$PWD``.
-            \*\*permargs : Dict[str, Any]
+            \*\*permargs : dict[str, Any]
                     passed on to :meth:`xdgpspconf.utils.fs_perm`.
 
         Returns
         -------
-        List[ Path]
+        list[ Path]
             base paths with permissions [dom_start]
         """
-        dom_order: List[Path] = []
+        dom_order: list[Path] = []
 
         if custom is not None:
             # don't check
@@ -396,16 +396,16 @@ class BaseDisc():
         dom_order.extend(self.locations['shipped'])
 
         permargs = {key: val for key, val in kwargs.items() if key in PERMARGS}
-        permargs = {**self.permargs, **permargs}
+        permargs = self.permargs | permargs
         dom_order = list(filter(lambda x: fs_perm(x, **permargs), dom_order))
         if dom_start:
             return dom_order
         return list(reversed(dom_order))
 
     def safe_loc(self,
-                 custom: Optional[Path] = None,
+                 custom: Path | None = None,
                  dom_start: bool = True,
-                 **kwargs) -> List[Path]:
+                 **kwargs) -> list[Path]:
         r"""
         Locate safe writeable paths.
 
@@ -421,24 +421,24 @@ class BaseDisc():
 
         Parameters
         ----------
-        custom : Optional[Path]
+        custom : Path, optional
             custom location
         dom_start : bin
             When ``False``, end with most dominant
-        **kwargs : Dict[str, Any]
-            trace_pwd : Union[Path, os.PathLike, bool]
+        **kwargs : dict[str, Any]
+            trace_pwd : Path | os.PathLike | bool
                 When supplied, walk up to mountpoint or project-root and
                 inherit all locations that contain ``__init__.py``.
                 Project-root is identified by existence of ``setup.py`` or
                 ``setup.cfg``. Mountpoint is ``is_mount`` in unix or Drive in
                 Windows. If ``True``, walk from ``$PWD``.
-            \*\*permargs : Dict[str, Any]
+            \*\*permargs : dict[str, Any]
                 passed on to :meth:`xdgpspconf.utils.fs_perm`
 
 
         Returns
         -------
-        List[Path]
+        list[Path]
             First path is most dominant
 
         """
@@ -470,7 +470,7 @@ class CacheDisc(BaseDisc):
 
     def __init__(self,
                  project: str,
-                 shipped: Optional[Union[Path, os.PathLike]] = None,
+                 shipped: Path | os.PathLike | None = None,
                  **permargs):
         super().__init__(project=project,
                          base='cache',
@@ -493,7 +493,7 @@ class DataDisc(BaseDisc):
 
     def __init__(self,
                  project: str,
-                 shipped: Optional[Union[Path, os.PathLike]] = None,
+                 shipped: Path | os.PathLike | None = None,
                  **permargs):
         super().__init__(project=project,
                          base='data',
@@ -516,7 +516,7 @@ class StateDisc(BaseDisc):
 
     def __init__(self,
                  project: str,
-                 shipped: Optional[Union[Path, os.PathLike]] = None,
+                 shipped: Path | os.PathLike | None = None,
                  **permargs):
         super().__init__(project=project,
                          base='state',

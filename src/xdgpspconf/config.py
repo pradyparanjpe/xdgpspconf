@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8; mode: python; -*-
-# Copyright © 2021-2023 Pradyumna Paranjape
+# Copyright © 2021-2024 Pradyumna Paranjape
 #
 # This file is part of xdgpspconf.
 #
@@ -25,25 +25,25 @@ Following kwargs are defined for some functions as indicated.
 
 cname : str
     name of config file
-ext : Union[str, List[str]]
+ext : str | list[str]
     extension restriction filter(s)
-trace_pwd : Union[Path, os.PathLike]
+trace_pwd : Path | os.PathLike
     when supplied, walk up to mountpoint or project-root and inherit all
     locations that contain __init__.py. Project-root is identified by
     existence of ``setup.py`` or ``setup.cfg``. Mountpoint returns ``True``
     for :meth:`Path.is_mount` in unix or is Drive in Windows. If ``True``,
     walk from ``$PWD``.
-\*\*kwargs : Dict[str, Any]
+\*\*kwargs : dict[str, Any]
     remaining kwargs of :py:meth:`xdgpspconf.utils.fs_perm`: passed on
 
 Order
 -----
 Most to least- dominant (least to most global) order.
 
-- custom supplied [Optional]
-- traced ancestry [Optional]
+- custom supplied, optional
+- traced ancestry, optional
 - XDG specification paths
-- Paths that are improper according to XDG [Optional]
+- Paths that are improper according to XDG, optional
 - root
 - shipped
 
@@ -51,7 +51,7 @@ Most to least- dominant (least to most global) order.
 
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any
 
 from xdgpspconf.base import BaseDisc
 from xdgpspconf.config_io import parse_rc, write_rc
@@ -79,9 +79,9 @@ class ConfDisc(BaseDisc):
         project under consideration
     shipped : Path
         ``namespace.__file__``
-    form : Optional[Union[List[str], str]]
+    form : list[str] | str, optional
         default configuration format. see :attr:`ConfDisc.form`
-    \*\*permargs : Dict[str, Any]
+    \*\*permargs : dict[str, Any]
         all (arguments to :meth:`os.access`) are passed to
         :meth:`xdgpspconf.utils.fs_perm`
 
@@ -89,11 +89,11 @@ class ConfDisc(BaseDisc):
 
     def __init__(self,
                  project: str,
-                 shipped: Optional[Union[Path, os.PathLike]] = None,
-                 form: Optional[Union[str, List[str]]] = None,
+                 shipped: Path | os.PathLike | None = None,
+                 form: str | list[str] | None = None,
                  **permargs):
         super().__init__(project, base='config', shipped=shipped, **permargs)
-        self.form: Optional[Union[str, List[str]]] = form
+        self.form: str | list[str] | None = form
         """
         Allowed conifiguration formats.
 
@@ -117,35 +117,35 @@ class ConfDisc(BaseDisc):
 
         If ``None``,  writes in the default (yaml) format.
         If `str`, :meth:`write_config` writes in this format.
-        If `List`, :meth:`write_config` writes in the first format in the list.
+        If `list`, :meth:`write_config` writes in the first format in the list.
         If parameter ``form`` is supplied, it determines the format,
         overriding this attribute.
         """
 
     @property
-    def locations(self) -> Dict[str, List[Path]]:  # pragma: no cover
+    def locations(self) -> dict[str, list[Path]]:  # pragma: no cover
         # guard for inherited property
         return self.get_locations('config')
 
     @property
-    def user_xdg_loc(self) -> List[Path]:  # pragma: no cover
+    def user_xdg_loc(self) -> list[Path]:  # pragma: no cover
         # guard for inherited property
         return self.dir_cnames(super().user_xdg_loc)
 
     @property
-    def improper_loc(self) -> List[Path]:  # pragma: no cover
+    def improper_loc(self) -> list[Path]:  # pragma: no cover
         # guard for inherited property
         return self.dir_cnames(super().improper_loc)
 
     @property
-    def root_xdg_loc(self) -> List[Path]:  # pragma: no cover
+    def root_xdg_loc(self) -> list[Path]:  # pragma: no cover
         # guard for inherited property
         return self.dir_cnames(super().root_xdg_loc)
 
     def __repr__(self) -> str:
         return super().__repr__() + '\n' + f'form: {self.form}'
 
-    def get_locations(self, cname: str = 'config') -> Dict[str, List[Path]]:
+    def get_locations(self, cname: str = 'config') -> dict[str, list[Path]]:
         """
         XDG, improper, root, shipped locations with custom config file name.
 
@@ -156,7 +156,7 @@ class ConfDisc(BaseDisc):
 
         Returns
         -------
-        Dict[str, List[Path]]
+        dict[str, list[Path]]
             named dictionary containing respective list of Paths
         """
         shipped_loc = [(self.shipped / cname).with_suffix(ext)
@@ -169,19 +169,19 @@ class ConfDisc(BaseDisc):
             'shipped': shipped_loc
         }
 
-    def dir_cnames(self, parents: List[Path], cname: str = 'config'):
+    def dir_cnames(self, parents: list[Path], cname: str = 'config'):
         """
         Generate potential config file names in parent locations.
 
         Parameters
         ----------
-        parents : List[Path]
+        parents : list[Path]
             parent file locations
         cname : str
             standard config file name
 
         Returns:
-            List of potential file paths
+            list of potential file paths
         """
         config = []
         for loc in parents:
@@ -192,7 +192,7 @@ class ConfDisc(BaseDisc):
             config.append(loc.parent / (loc.name + 'rc'))
         return config
 
-    def trace_ancestors(self, child_dir: Path) -> List[Path]:
+    def trace_ancestors(self, child_dir: Path) -> list[Path]:
         """
         Walk up to nearest mountpoint or project root.
 
@@ -210,10 +210,10 @@ class ConfDisc(BaseDisc):
 
         Returns
         -------
-        List[Path]
-            List of Paths to ancestor configs: First directory is most dominant
+        list[Path]
+            list of Paths to ancestor configs: First directory is most dominant
         """
-        config: List[Path] = []
+        config: list[Path] = []
         pedigree = super().trace_ancestors(child_dir)
         if child_dir not in pedigree:  # pragma: no cover
             pedigree = [child_dir, *pedigree]
@@ -229,8 +229,8 @@ class ConfDisc(BaseDisc):
     def get_conf(self,
                  dom_start: bool = True,
                  improper: bool = False,
-                 custom: Optional[Path] = None,
-                 **kwargs) -> List[Path]:
+                 custom: Path | None = None,
+                 **kwargs) -> list[Path]:
         r"""
         Get discovered configuration files.
 
@@ -242,26 +242,26 @@ class ConfDisc(BaseDisc):
             include improper locations such as *~/.project*
         custom : Path
             custom location
-        **kwargs : Dict[str, Any]
+        **kwargs : dict[str, Any]
             cname : str
                 name of configuration file. Default: 'config'
-            trace_pwd : Union[Path, os.PathLike]
+            trace_pwd : Path | os.PathLike]
                 when supplied, walk up to mountpoint or project-root and
                 inherit all locations that contain ``__init__.py``.
                 Project-root is identified by existence of ``setup.py`` or
                 ``setup.cfg``.  Mountpoint returns ``True``
                 for :meth:`Path.is_mount` in unix or is Drive in Windows. If
                 ``True``, walk from ``$PWD``.
-            \*\*permargs : Dict[str, Any]
+            \*\*permargs : dict[str, Any]
                 passed on to :meth:`xdgpspconf.utils.fs_perm`
 
         Returns
         -------
-        List[Path]
+        list[Path]
             configuration paths with permissions [dom_start]
         """
         # NOTE: order of following statements IS important
-        dom_order: List[Path] = []
+        dom_order: list[Path] = []
 
         if custom is not None:
             # assume existence and proceed
@@ -295,17 +295,17 @@ class ConfDisc(BaseDisc):
         dom_order.extend(locations['shipped'])
 
         permargs = {key: val for key, val in kwargs.items() if key in PERMARGS}
-        permargs = {**self.permargs, **permargs}
+        permargs = self.permargs | permargs
         dom_order = list(filter(lambda x: fs_perm(x, **permargs), dom_order))
         if dom_start:
             return dom_order
         return list(reversed(dom_order))
 
     def safe_config(self,
-                    ext: Optional[Union[str, List[str]]] = None,
+                    ext: str | list[str] | None = None,
                     dom_start: bool = True,
-                    mode: Union[str, int] = 2,
-                    **kwargs) -> List[Path]:
+                    mode: str | int = 2,
+                    **kwargs) -> list[Path]:
         r"""
         Locate safe writeable paths of configuration files.
 
@@ -326,25 +326,25 @@ class ConfDisc(BaseDisc):
 
         Parameters
         ----------
-        ext : Union[str, List[str]]
+        ext : str | list[str]
             extension filter(s)
         dom_start : bool
             when ``False``, end with most dominant
-        mode : Union[str, int]
+        mode : str | int
             permission mode to check
-        **kwargs : Dict[str, Any]
-            custom : Union[Path, os.PathLike]
+        **kwargs : dict[str, Any]
+            custom : Path | os.PathLike
                 custom location
             cname : str
                 name of configuration file. Default: 'config'
-            trace_pwd : Union[Path, os.PathLike, bool]
+            trace_pwd : Path | os.PathLike | bool
                 when supplied, walk up to mountpoint or project-root and
                 inherit all locations that contain ``__init__.py``.
                 Project-root is identified by existence of ``setup.py`` or
                 ``setup.cfg``. Mountpoint returns ``True`` for
                 :meth:`Path.is_mount` in unix or is Drive in Windows. If
                 ``True``, walk from ``$PWD``.
-            \*\*permargs : Dict[str, Any]
+            \*\*permargs : dict[str, Any]
                 passed on to :meth:`xdgpspconf.utils.fs_perm`
 
 
@@ -374,8 +374,8 @@ class ConfDisc(BaseDisc):
     def read_config(self,
                     flatten: bool = False,
                     dom_start: bool = True,
-                    form: Optional[Union[List[str], str]] = None,
-                    **kwargs) -> Dict[Path, Dict[str, Any]]:
+                    form: list[str] | str | None = None,
+                    **kwargs) -> dict[Path, dict[str, Any]]:
         r"""
         Locate Paths to standard directories and parse config.
 
@@ -385,14 +385,14 @@ class ConfDisc(BaseDisc):
             superimpose configurations to return the final outcome
         dom_start : bool
             when ``False``, end with most dominant
-        form : Optional[Union[List[str], str]]
+        form : list[str] | str, optional
             default configuration format. see :attr:`ConfDisc.form`
-        **kwargs : Dict[str, Any]
-            custom : Union[Path, os.PathLike]
+        **kwargs : dict[str, Any]
+            custom : Path | os.PathLike
                 custom location
             cname : str
                 name of configuration file. Default: 'config'
-            trace_pwd : Union[Path, os.PathLike, bool]
+            trace_pwd : Path | os.PathLike | bool
                 when supplied, walk up to mountpoint or project-root and
                 inherit all locations that contain ``__init__.py``.
                 Project-root is identified by existence of ``setup.py`` or
@@ -401,12 +401,12 @@ class ConfDisc(BaseDisc):
                 ``True``, walk from ``$PWD``.
             improper : bool
                 include improper locations such as *~/.project*
-            \*\*permargs : Dict[str, Any]
+            \*\*permargs : dict[str, Any]
                 passed on to :meth:`xdgpspconf.utils.fs_perm`
 
         Returns
         -------
-        Dict[str, Any]
+        dict[str, Any]
             parsed configuration from each available file
 
         Raises
@@ -422,8 +422,8 @@ class ConfDisc(BaseDisc):
                         'disable_error_code': 'arg-type, assignment'}}}}
         """
         kwargs['mode'] = kwargs.get('mode', 4)
-        avail_confs: Dict[Path, Dict[str, Any]] = {}
-        rc_forms: List[str] = []
+        avail_confs: dict[Path, dict[str, Any]] = {}
+        rc_forms: list[str] = []
         form = form or self.form
         # load configs from oldest ancestor to current directory
         for config in self.get_conf(dom_start=dom_start, **kwargs):
@@ -442,15 +442,15 @@ class ConfDisc(BaseDisc):
         if not flatten:
             return avail_confs
 
-        super_config: Dict[str, Any] = {}
+        super_config: dict[str, Any] = {}
         for flat_config in reversed(list(avail_confs.values())):
             super_config.update(flat_config)
         return {Path.cwd(): super_config}
 
     def flat_config(self,
                     dom_start: bool = True,
-                    form: Optional[Union[List[str], str]] = None,
-                    **kwargs) -> Dict[str, Any]:
+                    form: list[str] | str | None = None,
+                    **kwargs) -> dict[str, Any]:
         r"""
         Locate Paths to standard directories and parse config.
 
@@ -458,14 +458,14 @@ class ConfDisc(BaseDisc):
         ----------
         dom_start : bool
             when ``False``, end with most dominant
-        form : Optional[Union[List[str], str]]
+        form : list[str] | str, optional
             default configuration format. see :attr:`ConfDisc.form`
-        **kwargs : Dict[str, Any]
-            custom : Union[Path, os.PathLike]
+        **kwargs : dict[str, Any]
+            custom : Path | os.PathLike
                 custom location
             cname : str
                 name of configuration file. Default: 'config'
-            trace_pwd : Union[Path, os.PathLike, bool]
+            trace_pwd : Path | os.PathLike | bool
                 when supplied, walk up to mountpoint or project-root and
                 inherit all locations that contain ``__init__.py``.
                 Project-root is identified by existence of ``setup.py`` or
@@ -474,12 +474,12 @@ class ConfDisc(BaseDisc):
                 ``True``, walk from ``$PWD``.
             improper : bool
                 include improper locations such as *~/.project*
-            \*\*permargs : Dict[str, Any]
+            \*\*permargs : dict[str, Any]
                 passed on to :meth:`xdgpspconf.utils.fs_perm`
 
         Returns
         -------
-        Dict[str, Any]
+        dict[str, Any]
             parsed configuration from each available file
 
         Raises
@@ -500,10 +500,10 @@ class ConfDisc(BaseDisc):
                              **kwargs).values()))[0]
 
     def write_config(self,
-                     data: Dict[str, Any],
+                     data: dict[str, Any],
                      force: str = 'fail',
                      dom_start: bool = True,
-                     form: Optional[str] = None,
+                     form: str | None = None,
                      **kwargs) -> Path:
         """
         Write data to the most global safe configuration file.
@@ -517,13 +517,13 @@ class ConfDisc(BaseDisc):
 
         Parameters
         ----------
-        data : Dict[str, Any]
+        data : dict[str, Any]
             serial data to save
         dom_start: when ``False``, end with most dominant
         form : {'yaml', 'json', 'toml', 'ini', 'conf', 'cfg'}
             configuration format see :attr:`ConfDisc.form`
         force: force overwrite {'overwrite','update','fail'}
-        **kwargs : Dict[str, Any]
+        **kwargs : dict[str, Any]
             all are passed to :meth:`safe_config`
 
 
@@ -549,9 +549,8 @@ class ConfDisc(BaseDisc):
         PosixPath('/home/pradyumna/.config/mypy/config')
 
         """
-        raise_err: Union[PermissionError, IsADirectoryError,
-                         FileNotFoundError] = FileNotFoundError(
-                             'Could not determine config path.')
+        raise_err: (PermissionError | IsADirectoryError | FileNotFoundError
+                    ) = FileNotFoundError('Could not determine config path.')
         if not form:
             if self.form:
                 if isinstance(self.form, list):

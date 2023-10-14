@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8; mode: python; -*-
-# Copyright © 2021-2023 Pradyumna Paranjape
+# Copyright © 2021-2024 Pradyumna Paranjape
 #
 # This file is part of xdgpspconf.
 #
@@ -19,5 +19,5 @@
 #
 """Project Properties."""
 __author__ = 'Pradyumna Paranjape'
-__copyright_years__ = '2021-2022'
-__version__ = '0!1.0.2'
+__copyright_years__ = '2021-2024'
+__version__ = '0!1.1.0'
