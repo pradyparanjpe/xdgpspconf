@@ -20,4 +20,4 @@
 """Project Properties."""
 __author__ = 'Pradyumna Paranjape'
 __copyright_years__ = '2021-2024'
-__version__ = '0!1.1.0'
+__version__ = '1.1.1'

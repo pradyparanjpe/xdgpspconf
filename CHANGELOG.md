@@ -1,4 +1,11 @@
-# Changes in v1.0.2
+# Changes in v1.1.1
+## Additions
+- Flat_config: simply returns cascaded configuration without the filename extras and the hierarchy..
+
+## dropped
+- Python < v3.10
+- `ini` configuration support; since it is not standard.
+
 
 ## Additions
 - Format: Default format to read/write config files.
