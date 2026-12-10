@@ -21,12 +21,13 @@
 
 import configparser
 import json
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from typing import IO, Any
 
 import pyjson5
-import toml
+import tomlkit
 import yaml
 
 from xdgpspconf.errors import BadConf
@@ -95,8 +96,8 @@ def parse_toml(config: Path, section: str | None = None) -> dict[str, Any]:
     dict[str, Any]
         parsed configuration
     """
-    with open(config, 'r') as rcfile:
-        conf: dict[str, Any] = toml.load(rcfile)
+    with open(config, 'rb') as rcfile:
+        conf: dict[str, Any] = tomllib.load(rcfile)
     return conf.get(section, {}) if section else conf
 
 
@@ -182,8 +183,8 @@ def parse_rc(
                 return parse_toml(config), 'toml'
             elif 'ini' in form:
                 return parse_ini(config), 'ini'
-        except (yaml.YAMLError, pyjson5.Json5Exception, toml.TomlDecodeError,
-                configparser.Error) as err:
+        except (yaml.YAMLError, pyjson5.Json5Exception,
+                tomllib.TOMLDecodeError, configparser.Error) as err:
             raise BadConf(config_file=config) from err
     try:
         # yaml configuration format
@@ -196,7 +197,7 @@ def parse_rc(
             try:
                 # toml configuration format
                 return parse_toml(config), 'toml'
-            except toml.TomlDecodeError:
+            except tomllib.TOMLDecodeError:
                 try:
                     # try generic config-parser
                     return parse_ini(config), 'ini'
@@ -247,7 +248,7 @@ def write_rc(data: dict[str, Any],
         '.conf': (parse_ini, ini_dump),
         '.cfg': (parse_ini, ini_dump),
         '.ini': (parse_ini, ini_dump),
-        '.toml': (parse_toml, toml.dump),
+        '.toml': (parse_toml, tomlkit.dump),
         '.json': (parse_json, json.dump)
     }
     handles = ext_dict.get(config.suffix) or ext_dict.get(
@@ -255,7 +256,7 @@ def write_rc(data: dict[str, Any],
 
     if not handles:
         # fallback
-        handles = parse_yaml, yaml.dump
+        handles = parse_yaml, yaml.safe_dump
 
     old_data: dict[str, Any] = {}
     if config.is_file():

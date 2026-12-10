@@ -1,0 +1,74 @@
+on:
+  push:
+    branches: [release]
+
+jobs:
+  test:
+    uses: ./.forgejo/workflows/test.yml
+
+  docs:
+    needs: test
+    uses: ./.forgejo/workflows/docs.yml
+    secrets: inherit
+
+  release:
+    needs: [test, docs]
+    runs-on: docker
+    container:
+      image: docker.io/library/python:3.14
+    env:
+      REGISTRY: https://git.paranjape.internal/api/packages/pradyumna/pypi
+    steps:
+      - name: Install tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends nodejs jq curl
+
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        run: |
+          v="$(sed -n "s/^__version__ *= *['\"]\([^'\"]*\)['\"].*/\1/p" src/xdgpspconf/__about__.py)"
+          [ -n "$v" ] || { echo "No __version__ found" >&2; exit 1; }
+          echo "number=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: |
+          python3 -m pip install -U build twine
+          python3 -m build
+          python3 -m twine check dist/*
+
+      - name: Upload to the Forgejo package registry
+        env:
+          VERSION: ${{ steps.version.outputs.number }}
+          TWINE_USERNAME: pradyumna
+          TWINE_PASSWORD: ${{ secrets.PACKAGE_TOKEN }}
+        run: |
+          api="${GITHUB_SERVER_URL}/api/v1/packages/pradyumna/pypi/xdgpspconf/${VERSION}"
+          if curl -fsS -o /dev/null -H "Authorization: token ${TWINE_PASSWORD}" "$api"; then
+            echo "${VERSION} is already in the registry"
+          else
+            python3 -m twine upload --non-interactive --repository-url "$REGISTRY" dist/*
+          fi
+
+      # Runs only if the PYPI_TOKEN secret is set
+      - name: Upload to pypi.org
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_TOKEN }}
+        run: |
+          if [ -z "$TWINE_PASSWORD" ]; then
+            echo "PYPI_TOKEN is not set; skipping pypi.org"
+            exit 0
+          fi
+          python3 -m twine upload --non-interactive --skip-existing dist/*
+
+      - name: Create release
+        uses: actions/forgejo-release@v2.13.4
+        with:
+          direction: upload
+          tag: v${{ steps.version.outputs.number }}
+          title: Release v${{ steps.version.outputs.number }}
+          release-dir: dist
+          release-notes-file: CHANGELOG.md

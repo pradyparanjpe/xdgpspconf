@@ -2,4 +2,4 @@
 argcomplete
 pyjson5
 pyyaml
-toml
+tomlkit

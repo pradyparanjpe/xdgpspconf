@@ -68,6 +68,7 @@ Read/Write Configurations.
          def create_std_config(data: dict = {}):
              """Save configuraion at standard location."""
              discoverer = ConfDisc(project=_NAME, shipped=__file__)
+             # YAML is the default writing format.
              discoverer.write_config(data=data, force='overwrite')
 
 

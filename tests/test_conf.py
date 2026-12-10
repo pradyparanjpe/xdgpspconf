@@ -201,3 +201,115 @@ class TestDeepMerge(TestCase):
         self.assertEqual(base, original_base)
         self.assertEqual(override, original_override)
         self.assertIsNot(result['nested'], base['nested'])
+
+
+class TestEnvironmentConfig(TestCase):
+
+    def test_env_source_order_and_blank_values(self):
+        from unittest.mock import patch
+
+        from xdgpspconf import ConfDisc
+
+        env = {
+            'MY_PROJ_ERR_TO_OUT': 'true',
+            'MY_PROJ_LOG_LEVEL': '   ',
+            'MY_PROJ_TIMEOUT': '30',
+        }
+        discoverer = ConfDisc('my-proj', form=[])
+        with patch.dict('os.environ', env, clear=True):
+            dominant = discoverer.get_conf(dom_start=True)
+            subordinate = discoverer.get_conf(dom_start=False)
+            configs = discoverer.read_config(flatten=False)
+
+        self.assertEqual(dominant[0], {
+            'ENV': {'err-to-out': 'true', 'timeout': '30'},
+        })
+        self.assertEqual(subordinate[-1], dominant[0])
+        self.assertEqual(configs['ENV'], {
+            'err-to-out': 'true', 'timeout': '30',
+        })
+
+        with patch.dict('os.environ', {
+                'MY_PROJ_ERR_TO_OUT': '',
+                'MY_PROJ_LOG_LEVEL': '  ',
+        }, clear=True):
+            self.assertFalse(any(isinstance(source, dict)
+                                 for source in discoverer.get_conf()))
+
+    def test_env_source_is_most_dominant_when_flattened(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        with TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir) / 'base.yml'
+            base.write_text('err-to-out: false\nlog-level: info\n')
+            discoverer = ConfDisc('my-proj', form=['yaml'])
+
+            def sources(dom_start=True, **kwargs):
+                env_source = {'ENV': discoverer._env_config()}
+                return [env_source, base] if dom_start else [base, env_source]
+
+            with patch.dict('os.environ', {
+                    'MY_PROJ_ERR_TO_OUT': 'true',
+                    'MY_PROJ_LOG_LEVEL': '',
+            }, clear=True), patch.object(
+                    discoverer, 'get_conf', side_effect=sources):
+                for dom_start in (True, False):
+                    self.assertEqual(discoverer.flat_config(
+                        dom_start=dom_start), {
+                            'err-to-out': 'true', 'log-level': 'info',
+                        })
+
+    def test_safe_config_ignores_env_source(self):
+        from unittest.mock import patch
+
+        discoverer = ConfDisc('my-proj')
+        with patch.dict('os.environ', {'MY_PROJ_OPTION': 'value'}, clear=True):
+            self.assertTrue(all(isinstance(path, Path)
+                                for path in discoverer.safe_config()))
+
+
+class TestConfigIOFormats(TestCase):
+
+    def test_toml_uses_tomllib_and_tomlkit(self):
+        from tempfile import TemporaryDirectory
+
+        from xdgpspconf.config_io import parse_toml, write_rc
+
+        with TemporaryDirectory() as tmpdir:
+            config = Path(tmpdir) / 'config.toml'
+            data = {'section': {'enabled': True, 'items': ['one', 'two']}}
+
+            self.assertTrue(write_rc(data, config, force='overwrite'))
+            self.assertEqual(parse_toml(config), data)
+
+    def test_default_writer_is_yaml_with_unindented_lists(self):
+        from tempfile import TemporaryDirectory
+
+        from xdgpspconf.config_io import parse_yaml, write_rc
+
+        with TemporaryDirectory() as tmpdir:
+            config = Path(tmpdir) / 'config'
+            data = {'items': ['one', 'two'], 'nested': {'items': ['three']}}
+
+            self.assertTrue(write_rc(data, config, force='overwrite'))
+            self.assertEqual(parse_yaml(config), data)
+            content = config.read_text()
+
+        self.assertIn('items:\n- one\n- two\n', content)
+        self.assertIn('nested:\n  items:\n  - three\n', content)
+
+    def test_inferred_read_format_does_not_change_default_writer(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        with TemporaryDirectory() as tmpdir:
+            config = Path(tmpdir) / 'config'
+            discoverer = ConfDisc('test')
+            discoverer._form = ['toml']  # format inferred by read_config
+            with patch.object(discoverer, 'safe_config', return_value=[config]):
+                written = discoverer.write_config(
+                    {'items': ['one', 'two']}, force='overwrite')
+
+            self.assertEqual(written, config)
+            self.assertIn('items:\n- one\n- two\n', config.read_text())

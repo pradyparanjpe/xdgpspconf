@@ -40,6 +40,7 @@ Order
 -----
 Most to least- dominant (least to most global) order.
 
+- environment-derived configuration, optional
 - custom supplied, optional
 - traced ancestry, optional
 - XDG specification paths
@@ -108,7 +109,10 @@ class ConfDisc(BaseDisc):
                  form: str | list[str] | None = None,
                  **permargs):
         super().__init__(project, base='config', shipped=shipped, **permargs)
-        self.form: str | list[str] | None = form
+        self._form: str | list[str] | None = form
+        # Keep the caller's writing preference separate from formats inferred
+        # while reading existing configuration files.
+        self._write_form: str | list[str] | None = form
         """
         Allowed conifiguration formats.
 
@@ -130,12 +134,23 @@ class ConfDisc(BaseDisc):
         ~~~~~~~~~~~~~~
         - :meth:`write_config`
 
-        If ``None``,  writes in the default (yaml) format.
+        If ``None``, writes in the default (yaml) format. Formats inferred
+        by reader methods do not change this writing preference.
         If `str`, :meth:`write_config` writes in this format.
         If `list`, :meth:`write_config` writes in the first format in the list.
         If parameter ``form`` is supplied, it determines the format,
         overriding this attribute.
         """
+
+    @property
+    def form(self) -> str | list[str] | None:
+        """Allowed configuration formats."""
+        return self._form
+
+    @form.setter
+    def form(self, value: str | list[str] | None) -> None:
+        self._form = value
+        self._write_form = value
 
     @property
     def locations(self) -> dict[str, list[Path]]:  # pragma: no cover
@@ -245,9 +260,14 @@ class ConfDisc(BaseDisc):
                  dom_start: bool = True,
                  improper: bool = False,
                  custom: Path | None = None,
-                 **kwargs) -> list[Path]:
+                 **kwargs) -> list[Path | dict[str, dict[str, str]]]:
         r"""
-        Get discovered configuration files.
+        Get discovered configuration sources.
+
+        Environment variables named ``<PROJECT>_<KEY>`` are converted to
+        configuration keys and included as ``{'ENV': config}`` when any
+        matching values are nonblank. Project and key names are uppercased
+        with hyphens represented by underscores in the environment.
 
         Parameters
         ----------
@@ -272,11 +292,21 @@ class ConfDisc(BaseDisc):
 
         Returns
         -------
-        list[Path]
-            configuration paths with permissions [dom_start]
+        list[Path | dict[str, dict[str, str]]]
+            configuration sources with permissions [dom_start]. The special
+            ``{'ENV': config}`` source contains nonblank environment values.
+            It is the most dominant source and is first when ``dom_start`` is
+            true.
         """
         # NOTE: order of following statements IS important
-        dom_order: list[Path] = []
+        dom_order: list[Path | dict[str, dict[str, str]]] = []
+
+        # Environment configuration is the most dominant source. Keep it as
+        # a named source so read_config can preserve it in its unflattened
+        # result, just like the file-path sources.
+        env_config = self._env_config()
+        if env_config:
+            dom_order.append({'ENV': env_config})
 
         if custom is not None:
             # assume existence and proceed
@@ -311,10 +341,28 @@ class ConfDisc(BaseDisc):
 
         permargs = {key: val for key, val in kwargs.items() if key in PERMARGS}
         permargs = self.permargs | permargs
-        dom_order = list(filter(lambda x: fs_perm(x, **permargs), dom_order))
+        dom_order = [
+            source for source in dom_order
+            if not isinstance(source, Path) or fs_perm(source, **permargs)
+        ]
         if dom_start:
             return dom_order
         return list(reversed(dom_order))
+
+    def _env_config(self) -> dict[str, str]:
+        """Return nonblank environment variables for this project.
+
+        Variable names use ``<PROJECT>_<KEY>``. Hyphens and underscores are
+        interchangeable in project and configuration key names.
+        """
+        prefix = self.project.upper().replace('-', '_') + '_'
+        return {
+            name[len(prefix):].lower().replace('_', '-'): value
+            for name, value in os.environ.items()
+            if name.startswith(prefix)
+            and name[len(prefix):]
+            and value.strip()
+        }
 
     def safe_config(self,
                     ext: str | list[str] | None = None,
@@ -373,7 +421,8 @@ class ConfDisc(BaseDisc):
         if self.shipped is not None:
             private_locs.append(str(self.shipped))
         safe_paths = filter(
-            lambda x: not any(private in str(x) for private in private_locs),
+            lambda x: isinstance(x, Path) and not any(
+                private in str(x) for private in private_locs),
             self.get_conf(dom_start=dom_start, mode=mode, **kwargs))
         if ext is None:
             return list(safe_paths)
@@ -390,7 +439,7 @@ class ConfDisc(BaseDisc):
                     flatten: bool = False,
                     dom_start: bool = True,
                     form: list[str] | str | None = None,
-                    **kwargs) -> dict[Path, dict[str, Any]]:
+                    **kwargs) -> dict[Path | str, dict[str, Any]]:
         r"""
         Locate Paths to standard directories and parse config.
 
@@ -424,8 +473,9 @@ class ConfDisc(BaseDisc):
 
         Returns
         -------
-        dict[str, Any]
-            parsed configuration from each available file
+        dict[Path | str, dict[str, Any]]
+            parsed configuration from each available source. ``'ENV'`` is
+            used for environment-derived configuration when present.
 
         Raises
         ------
@@ -441,32 +491,47 @@ class ConfDisc(BaseDisc):
         """
         deep_merge_enabled = kwargs.pop('deep_merge', False)
         kwargs['mode'] = kwargs.get('mode', 4)
-        avail_confs: dict[Path, dict[str, Any]] = {}
+        avail_confs: dict[Path | str, dict[str, Any]] = {}
         rc_forms: list[str] = []
         form = form or self.form
         # load configs from oldest ancestor to current directory
         for config in self.get_conf(dom_start=dom_start, **kwargs):
+            if isinstance(config, dict):
+                # Named non-file sources (currently only environment config)
+                # already contain parsed configuration data.
+                avail_confs.update(config)
+                continue
             try:
-                avail_confs[config], read_form = parse_rc(config,
-                                                          project=self.project,
-                                                          form=form)
+                avail_confs[config], read_form = parse_rc(
+                    config, project=self.project, form=form)
                 if read_form:
                     rc_forms.append(read_form)
             except (PermissionError, FileNotFoundError, IsADirectoryError):
                 pass
 
         if self.form is None:
-            self.form = list(set(rc_forms))
+            self._form = list(set(rc_forms))
 
         if not flatten:
             return avail_confs
 
         super_config: dict[str, Any] = {}
-        for flat_config in reversed(list(avail_confs.values())):
+        # Preserve the established file-source merge order, then apply ENV
+        # last so it remains dominant for either dom_start setting.
+        for source, flat_config in reversed(list(avail_confs.items())):
+            if source == 'ENV':
+                continue
             if deep_merge_enabled:
                 super_config = deep_merge(super_config, flat_config)
             else:
                 super_config.update(flat_config)
+
+        env_config = avail_confs.get('ENV')
+        if env_config:
+            if deep_merge_enabled:
+                super_config = deep_merge(super_config, env_config)
+            else:
+                super_config.update(env_config)
         return {Path.cwd(): super_config}
 
     def flat_config(self,
@@ -503,8 +568,9 @@ class ConfDisc(BaseDisc):
 
         Returns
         -------
-        dict[str, Any]
-            parsed configuration from each available file
+        dict[Path | str, dict[str, Any]]
+            parsed configuration from each available source. ``'ENV'`` is
+            used for environment-derived configuration when present.
 
         Raises
         ------
@@ -545,7 +611,7 @@ class ConfDisc(BaseDisc):
             serial data to save
         dom_start: when ``False``, end with most dominant
         form : {'yaml', 'json', 'toml', 'ini', 'conf', 'cfg'}
-            configuration format see :attr:`ConfDisc.form`
+            configuration format. Defaults to YAML; see :attr:`ConfDisc.form`.
         force: force overwrite {'overwrite','update','fail'}
         **kwargs : dict[str, Any]
             all are passed to :meth:`safe_config`
@@ -576,11 +642,10 @@ class ConfDisc(BaseDisc):
         raise_err: (PermissionError | IsADirectoryError | FileNotFoundError
                     ) = FileNotFoundError('Could not determine config path.')
         if not form:
-            if self.form:
-                if isinstance(self.form, list):
-                    form = self.form[0]
-                else:
-                    form = self.form
+            if isinstance(self._write_form, list):
+                form = self._write_form[0] if self._write_form else 'yaml'
+            else:
+                form = self._write_form or 'yaml'
 
         for config in self.safe_config(dom_start=dom_start, **kwargs):
             try:

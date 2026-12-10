@@ -146,3 +146,6 @@ docs/_*
 
 # coding aids
 /code-aid
+*.tar.gz
+*.patch
+

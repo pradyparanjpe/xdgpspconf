@@ -10,9 +10,9 @@ Gist
 Source Code Repository
 ---------------------------
 
-|source| `Repository <https://gitlab.com/pradyparanjpe/xdgpspconf.git>`__
+|source| `Repository <https://github.com/pradyparanjpe/xdgpspconf.git>`__
 
-|pages| `Documentation <https://pradyparanjpe.gitlab.io/xdgpspconf>`__
+|pages| `Documentation <https://pradyparanjpe.github.io/xdgpspconf>`__
 
 Badges
 ---------
@@ -134,15 +134,15 @@ TODO
    - Arbitrarily defined **XDG_.*** environment variables
 
 
-.. |Pipeline| image:: https://gitlab.com/pradyparanjpe/xdgpspconf/badges/testing/pipeline.svg
+.. |Pipeline| image:: https://github.com/pradyparanjpe/xdgpspconf/badges/testing/pipeline.svg
 
-.. |source| image:: https://about.gitlab.com/images/press/logo/svg/gitlab-icon-rgb.svg
+.. |source| image:: https://about.github.com/images/press/logo/svg/github-icon-rgb.svg
    :width: 50
-   :target: https://gitlab.com/pradyparanjpe/xdgpspconf.git
+   :target: https://github.com/pradyparanjpe/xdgpspconf.git
 
-.. |pages| image:: https://about.gitlab.com/images/press/logo/svg/gitlab-logo-gray-stacked-rgb.svg
+.. |pages| image:: https://about.github.com/images/press/logo/svg/github-logo-gray-stacked-rgb.svg
    :width: 50
-   :target: https://pradyparanjpe.gitlab.io/xdgpspconf
+   :target: https://pradyparanjpe.github.io/xdgpspconf
 
 .. |PyPi Version| image:: https://img.shields.io/pypi/v/xdgpspconf
    :target: https://pypi.org/project/xdgpspconf/
@@ -156,4 +156,4 @@ TODO
    :target: https://pypi.org/project/xdgpspconf/
    :alt: PyPi - pyversion
 
-.. |Coverage| image:: https://gitlab.com/pradyparanjpe/xdgpspconf/badges/master/coverage.svg?skip_ignored=true
+.. |Coverage| image:: https://github.com/pradyparanjpe/xdgpspconf/badges/master/coverage.svg?skip_ignored=true

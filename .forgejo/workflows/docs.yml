@@ -1,0 +1,23 @@
+on:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  docs:
+    runs-on: docker
+    container:
+      image: docker.io/library/python:3.14-alpine
+    steps:
+      - name: Install tools
+        run: apk add --no-cache nodejs git
+
+      - uses: actions/checkout@v4
+
+      - uses: https://git.paranjape.internal/pradyumna/build_sphinx_pages@main
+        with:
+          build: true
+
+      - uses: https://git.paranjape.internal/pradyumna/upload_docs@main
+        with:
+          token: ${{ secrets.PAGES_PAT }}
+

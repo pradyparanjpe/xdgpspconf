@@ -1,6 +1,10 @@
 # Changes in v1.2.0
 ## Additions
+- ``ConfDisc.get_conf`` discovers project-prefixed environment variables as the dominant ``'ENV'`` configuration source.
 - ``ConfDisc.read_config`` and ``ConfDisc.flat_config`` accept ``deep_merge=True`` to recursively merge nested configuration dictionaries.
+- Parse TOML configuration with the standard-library `tomllib` module.
+- Serialize TOML configuration with `tomlkit`.
+- Use YAML as the default configuration writing format, with unindented list markers.
 
 # Changes in v1.1.1
 ## Additions

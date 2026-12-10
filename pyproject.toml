@@ -1,8 +1,53 @@
 [build-system]
-requires = ["setuptools", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
-[tool.pytest.ini_options]
-pythonpath = [
-  "src"
+[project]
+name = "xdgpspconf"
+dynamic = ["version"]
+description = "xdgpspconf - XDG Platform Suited Project configuration"
+readme = {file = "README.rst", content-type = "text/x-rst"}
+requires-python = ">=3.12"
+license = {text = "LGPLv3"}
+authors = [
+    {name = "Pradyumna Paranjape", email = "pradyparanjpe@rediffmail.com"},
 ]
+keywords = ["xdg", "cascading", "configuration"]
+dependencies = [
+    "argcomplete",
+    "pyjson5",
+    "pyyaml",
+    "tomlkit",
+]
+classifiers = [
+    "Operating System :: POSIX :: Linux",
+]
+
+[project.urls]
+Documentation = "https://pradyumna.gitlab.io/xdgpspconf"
+Source = "https://gitlab.com/pradyparanjpe/xdgpspconf.git"
+
+[project.scripts]
+xdgpspconf = "xdgpspconf.__main__:main"
+
+[project.optional-dependencies]
+test = [
+    "coverage",
+    "pytest",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
+[tool.setuptools]
+include-package-data = true
+license-files = ["LICENSE"]
+
+[tool.setuptools.dynamic]
+version = {attr = "xdgpspconf.__about__.__version__"}
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.setuptools.packages.find]
+where = ["src"]
