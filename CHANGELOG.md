@@ -1,3 +1,7 @@
+# Changes in v1.2.0
+## Additions
+- ``ConfDisc.read_config`` and ``ConfDisc.flat_config`` accept ``deep_merge=True`` to recursively merge nested configuration dictionaries.
+
 # Changes in v1.1.1
 ## Additions
 - Flat_config: simply returns cascaded configuration without the filename extras and the hierarchy..

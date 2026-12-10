@@ -50,6 +50,7 @@ Most to least- dominant (least to most global) order.
 """
 
 import os
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +61,20 @@ from xdgpspconf.utils import PERMARGS, fs_perm
 
 CONF_EXT = '.yml', '.yaml', '.json', '.toml', '.conf', '.ini', ''
 """Extensions that are supported (parsed) by this module."""
+
+
+def deep_merge(
+    base: dict[str, Any], override: dict[str, Any]
+) -> dict[str, Any]:
+    """Return a new dict with ``override`` recursively merged into ``base``."""
+    merged = deepcopy(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = deep_merge(merged[key], value)
+        else:
+            merged[key] = deepcopy(value)
+    return merged
+
 
 
 class ConfDisc(BaseDisc):
@@ -401,6 +416,9 @@ class ConfDisc(BaseDisc):
                 ``True``, walk from ``$PWD``.
             improper : bool
                 include improper locations such as *~/.project*
+            deep_merge : bool
+                recursively merge nested dictionaries when flattening
+                configurations. Defaults to ``False``.
             \*\*permargs : dict[str, Any]
                 passed on to :meth:`xdgpspconf.utils.fs_perm`
 
@@ -421,6 +439,7 @@ class ConfDisc(BaseDisc):
         {PosixPath('~/.config/mypy/config'): {'mypy': {'mypy-pandas': {
                         'disable_error_code': 'arg-type, assignment'}}}}
         """
+        deep_merge_enabled = kwargs.pop('deep_merge', False)
         kwargs['mode'] = kwargs.get('mode', 4)
         avail_confs: dict[Path, dict[str, Any]] = {}
         rc_forms: list[str] = []
@@ -444,7 +463,10 @@ class ConfDisc(BaseDisc):
 
         super_config: dict[str, Any] = {}
         for flat_config in reversed(list(avail_confs.values())):
-            super_config.update(flat_config)
+            if deep_merge_enabled:
+                super_config = deep_merge(super_config, flat_config)
+            else:
+                super_config.update(flat_config)
         return {Path.cwd(): super_config}
 
     def flat_config(self,
@@ -474,6 +496,8 @@ class ConfDisc(BaseDisc):
                 ``True``, walk from ``$PWD``.
             improper : bool
                 include improper locations such as *~/.project*
+            deep_merge : bool
+                recursively merge nested dictionaries. Defaults to ``False``.
             \*\*permargs : dict[str, Any]
                 passed on to :meth:`xdgpspconf.utils.fs_perm`
 

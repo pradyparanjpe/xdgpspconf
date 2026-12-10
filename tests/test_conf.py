@@ -144,3 +144,60 @@ class TestWrite(TestCase):
             retrieved, _ = parse_rc(config=conf_file, form=form)
             conf_file.unlink(missing_ok=True)
             self.assertEqual(self.data, retrieved)
+
+
+class TestDeepMerge(TestCase):
+
+    def test_flat_config_deep_merge(self):
+        """Nested dictionaries merge only when explicitly requested."""
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        with TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir) / 'base.yml'
+            override = Path(tmpdir) / 'override.yml'
+            base.write_text(
+                'section:\n  retained: true\n  replaced: old\n'
+                'items: [one, two]\n'
+            )
+            override.write_text(
+                'section:\n  added: true\n  replaced: new\n'
+                'items: [three]\n'
+            )
+            discoverer = ConfDisc('test', form=['yaml'])
+            with patch.object(discoverer, 'get_conf', return_value=[
+                    override, base]):
+                replaced = discoverer.flat_config()
+                merged = discoverer.flat_config(deep_merge=True)
+
+        self.assertEqual(replaced, {
+            'section': {'added': True, 'replaced': 'new'},
+            'items': ['three'],
+        })
+        self.assertEqual(merged, {
+            'section': {
+                'retained': True,
+                'added': True,
+                'replaced': 'new',
+            },
+            'items': ['three'],
+        })
+
+    def test_deep_merge_does_not_mutate_inputs(self):
+        from copy import deepcopy
+
+        from xdgpspconf.config import deep_merge
+
+        base = {'nested': {'base': [1]}}
+        override = {'nested': {'override': [2]}}
+        original_base = deepcopy(base)
+        original_override = deepcopy(override)
+
+        result = deep_merge(base, override)
+
+        self.assertEqual(result, {
+            'nested': {'base': [1], 'override': [2]},
+        })
+        self.assertEqual(base, original_base)
+        self.assertEqual(override, original_override)
+        self.assertIsNot(result['nested'], base['nested'])
