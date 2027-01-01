@@ -27,7 +27,6 @@ jobs:
       - name: Build with sphinx
         run: |
           python3 -m pip install -U sphinx sphinx-autodoc-typehints
-          python3 -m pip install -U -r requirements.txt
           python3 -m pip install -U -r docs/requirements.txt
           python3 -m pip install .
           python3 -m sphinx -b html docs build-docs

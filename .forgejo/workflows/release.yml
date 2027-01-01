@@ -43,10 +43,13 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.number }}
           TWINE_USERNAME: pradyumna
+          # twine ignores the system CA store, which has Caddy's root
+          TWINE_CERT: /etc/ssl/certs/ca-certificates.crt
           TWINE_PASSWORD: ${{ secrets.PACKAGE_TOKEN }}
         run: |
           api="${GITHUB_SERVER_URL}/api/v1/packages/pradyumna/pypi/xdgpspconf/${VERSION}"
-          if curl -fsS -o /dev/null -H "Authorization: token ${TWINE_PASSWORD}" "$api"; then
+          status="$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: token ${TWINE_PASSWORD}" "$api")"
+          if [ "$status" = 200 ]; then
             echo "${VERSION} is already in the registry"
           else
             python3 -m twine upload --non-interactive --repository-url "$REGISTRY" dist/*

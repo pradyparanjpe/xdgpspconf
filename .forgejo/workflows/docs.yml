@@ -20,4 +20,3 @@ jobs:
       - uses: https://git.paranjape.internal/pradyumna/upload_docs@main
         with:
           token: ${{ secrets.PAGES_PAT }}
-
