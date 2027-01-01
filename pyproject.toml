@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=77", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,8 @@ dynamic = ["version"]
 description = "xdgpspconf - XDG Platform Suited Project configuration"
 readme = {file = "README.rst", content-type = "text/x-rst"}
 requires-python = ">=3.12"
-license = {text = "LGPLv3"}
+license = "LGPL-3.0-or-later"
+license-files = ["LICENSE"]
 authors = [
     {name = "Pradyumna Paranjape", email = "pradyparanjpe@rediffmail.com"},
 ]
@@ -21,11 +22,14 @@ dependencies = [
 ]
 classifiers = [
     "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
 ]
 
 [project.urls]
-Documentation = "https://pradyumna.gitlab.io/xdgpspconf"
-Source = "https://gitlab.com/pradyparanjpe/xdgpspconf.git"
+Documentation = "https://pradyparanjpe.github.io/xdgpspconf/"
+Source = "https://github.com/pradyparanjpe/xdgpspconf.git"
 
 [project.scripts]
 xdgpspconf = "xdgpspconf.__main__:main"
@@ -41,7 +45,6 @@ pythonpath = ["src"]
 
 [tool.setuptools]
 include-package-data = true
-license-files = ["LICENSE"]
 
 [tool.setuptools.dynamic]
 version = {attr = "xdgpspconf.__about__.__version__"}

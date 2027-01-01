@@ -21,6 +21,7 @@
 import os
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from xdgpspconf import CacheDisc, DataDisc, StateDisc
@@ -30,18 +31,27 @@ from xdgpspconf.base import XdgVar
 class TestData(TestCase):
 
     def setUp(self):
+        # A throwaway project, so that the repository's layout doesn't matter
+        tmpdir = TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        self.root = Path(tmpdir.name).resolve()
+        (self.root / 'setup.py').touch()
+        self.package = self.root / 'package'
+        self.package.mkdir()
+        (self.package / '__init__.py').touch()
+
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(self.package)
+
         self.data_disc = DataDisc(project='test', shipped=Path(__file__))
         print(self.data_disc)
-
-    def tearDown(self):
-        pass
 
     def test_locations(self):
         proj = 'test'
         self.assertNotIn(
-            Path(__file__).resolve().parent.parent, self.data_disc.get_loc())
+            self.root, self.data_disc.get_loc())
         self.assertIn(
-            Path(__file__).resolve().parent.parent,
+            self.root,
             self.data_disc.get_loc(trace_pwd=True))
         self.assertEqual(self.data_disc.get_loc()[0],
                          self.data_disc.get_loc(dom_start=False)[-1])
@@ -57,10 +67,10 @@ class TestData(TestCase):
 
     def test_ancestors(self):
         self.assertIn(
-            Path(__file__).resolve().parent,
+            self.package,
             self.data_disc.trace_ancestors(Path.cwd()))
         self.assertIn(
-            Path(__file__).resolve().parent.parent,
+            self.root,
             self.data_disc.trace_ancestors(Path.cwd()))
 
     def test_local(self):
@@ -75,9 +85,7 @@ class TestData(TestCase):
 
     def test_custom(self):
         self.assertIn(
-            Path(__file__).resolve().parent.parent,
-            self.data_disc.get_loc(
-                custom=Path(__file__).resolve().parent.parent))
+            self.root, self.data_disc.get_loc(custom=self.root))
 
     def test_safe_loc_w_trace(self):
         """
